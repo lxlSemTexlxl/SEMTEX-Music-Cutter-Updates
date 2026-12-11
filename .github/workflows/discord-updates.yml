@@ -1,0 +1,29 @@
+name: SEMTEX Discord Updates
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          with open(os.environ['GITHUB_EVENT_PATH'], encoding='utf-8') as f:
+              event = json.load(f)
+          release = event.get('release', {})
+          title = ('NEW UPDATE — ' + release.get('tag_name', '')) if release else 'SEMTEX — TEST NOTIFICATION'
+          description = (release.get('body') or 'A new SEMTEX Music Cutter update is available.') if release else 'Your automatic Discord update notifications are working!'
+          embed = {'title': title[:256], 'description': description[:4096], 'color': 12060964, 'footer': {'text': 'SEMTEX MUSIC CUTTER • AUTOMATIC UPDATES'}}
+          if release.get('html_url'):
+              embed['url'] = release['html_url']
+          payload = {'username': 'SEMTEX Updates', 'embeds': [embed], 'allowed_mentions': {'parse': []}}
+          req = urllib.request.Request(os.environ['DISCORD_WEBHOOK'], data=json.dumps(payload).encode(), headers={'Content-Type': 'application/json', 'User-Agent': 'SEMTEX-Updates/1.0'})
+          with urllib.request.urlopen(req, timeout=30) as response:
+              print('Discord notification sent:', response.status)
+          PY
